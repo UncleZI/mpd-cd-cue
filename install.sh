@@ -113,7 +113,7 @@ FILE_OWNER="${FILE_OWNER:-mpd:mpd}"
 read -rp "6. MPD host [localhost]: " MPD_HOST
 MPD_HOST="${MPD_HOST:-localhost}"
 
-read -rp "7. MPD port: " MPD_PORT
+read -rp "7. MPD port [6600]: " MPD_PORT
 MPD_PORT="${MPD_PORT:-6600}"
 
 read -rp "8. SQLite cache database path [/var/cache/mpdcdtag/mb_cache.db]: " CACHE_DB
