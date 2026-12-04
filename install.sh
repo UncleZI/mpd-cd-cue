@@ -38,12 +38,64 @@ else
     warn "pacman not found. Make sure the following tools are installed: mpd, mpc, cdparanoia, cdda2wav (cdrtools), python, python-discid"
 fi
 
+# Helper: validate that target path is an optical drive (even with empty tray)
+validate_cdrom() {
+    local dev="$1"
+    if [[ ! -b "$dev" ]]; then
+        warn "Block device '$dev' does not exist."
+        return 1
+    fi
+
+    local real_dev
+    real_dev="$(readlink -f "$dev")"
+
+    # Check udev ID_CDROM property (works reliably with an empty tray)
+    if udevadm info --query=property --name="$real_dev" 2>/dev/null | grep -q "^ID_CDROM=1"; then
+        return 0
+    fi
+
+    # Fallback probe via cdda2wav (works even without disc, exits cleanly on optical drives)
+    if command -v cdda2wav >/dev/null 2>&1; then
+        local probe_out
+        probe_out="$(cdda2wav -J -D "$real_dev" 2>&1 || true)"
+        if echo "$probe_out" | grep -qiE "CD-Text|No medium|load medium|tracks|Type:.*ROM"; then
+            return 0
+        fi
+    fi
+
+    warn "'$dev' ($real_dev) does not appear to be an optical CD-ROM drive."
+    return 1
+}
+
 echo ""
+# Detect available CD-ROM drives to help the user
+DETECTED_DRIVES=()
+for d in /dev/sr[0-9]*; do
+    [[ -b "$d" ]] && DETECTED_DRIVES+=("$d")
+done
+if [[ ${#DETECTED_DRIVES[@]} -gt 0 ]]; then
+    info "Detected optical drive(s): ${DETECTED_DRIVES[*]}"
+fi
+
 info "Configuring /etc/mpdcd.conf (press Enter to accept default values):"
 
 # 2. Interactive configuration prompts
-read -rp "1. CD-ROM device path [/dev/sr0]: " CD_DEVICE
-CD_DEVICE="${CD_DEVICE:-/dev/sr0}"
+DEFAULT_DEV="${DETECTED_DRIVES[0]:-/dev/sr0}"
+while true; do
+    read -rp "1. CD-ROM device path [$DEFAULT_DEV]: " CD_DEVICE
+    CD_DEVICE="${CD_DEVICE:-$DEFAULT_DEV}"
+    if validate_cdrom "$CD_DEVICE"; then
+        REAL_CD_DEVICE="$(readlink -f "$CD_DEVICE")"
+        DEV_KERNEL="$(basename "$REAL_CD_DEVICE")"
+        break
+    fi
+    read -rp "   Use '$CD_DEVICE' anyway? [y/N]: " FORCE_DEV
+    if [[ "${FORCE_DEV,,}" == "y" ]]; then
+        REAL_CD_DEVICE="$(readlink -f "$CD_DEVICE" 2>/dev/null || echo "$CD_DEVICE")"
+        DEV_KERNEL="$(basename "$REAL_CD_DEVICE")"
+        break
+    fi
+done
 
 read -rp "2. Directory to save CUE playlist (inside MPD music_directory) [/var/lib/mpd/music/CD]: " PLAYLIST_DIR
 PLAYLIST_DIR="${PLAYLIST_DIR:-/var/lib/mpd/music/CD}"
@@ -61,7 +113,7 @@ FILE_OWNER="${FILE_OWNER:-mpd:mpd}"
 read -rp "6. MPD host [localhost]: " MPD_HOST
 MPD_HOST="${MPD_HOST:-localhost}"
 
-read -rp "7. MPD port [6600]: " MPD_PORT
+read -rp "7. MPD port: " MPD_PORT
 MPD_PORT="${MPD_PORT:-6600}"
 
 read -rp "8. SQLite cache database path [/var/cache/mpdcdtag/mb_cache.db]: " CACHE_DB
@@ -83,7 +135,7 @@ port = $MPD_PORT
 mpd_playlist_path = $MPD_REL_PATH
 
 [musicbrainz]
-user_agent = mpd-cd-cue/1.0 (https://github.com/UncleZI/mpd-cd-cue)
+user_agent = mpd-cd-cue/1.0 (https://github.com)
 EOF
 chmod 644 /etc/mpdcd.conf
 
@@ -91,10 +143,10 @@ chmod 644 /etc/mpdcd.conf
 info "Installing /usr/local/bin/mpd-cd-loader..."
 install -Dm755 "$LOADER_SRC" /usr/local/bin/mpd-cd-loader
 
-# 5. Install udev rule
-info "Installing udev rule to /etc/udev/rules.d/99-cd-autostart.rules..."
-cat > /etc/udev/rules.d/99-cd-autostart.rules <<'EOF'
-ACTION=="change", SUBSYSTEM=="block", KERNEL=="sr[0-9]*", ENV{DISK_MEDIA_CHANGE}=="1", RUN+="/usr/bin/systemd-run --unit=cdtracks-%k --collect --no-block /usr/local/bin/mpd-cd-loader --device /dev/%k"
+# 5. Install udev rule bound to the chosen optical drive
+info "Installing udev rule for /dev/$DEV_KERNEL to /etc/udev/rules.d/99-cd-autostart.rules..."
+cat > /etc/udev/rules.d/99-cd-autostart.rules <<EOF
+ACTION=="change", SUBSYSTEM=="block", KERNEL=="$DEV_KERNEL", ENV{DISK_MEDIA_CHANGE}=="1", RUN+="/usr/bin/systemd-run --unit=cdtracks-%k --collect --no-block /usr/local/bin/mpd-cd-loader --device /dev/%k"
 EOF
 chmod 644 /etc/udev/rules.d/99-cd-autostart.rules
 
