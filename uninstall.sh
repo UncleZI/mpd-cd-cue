@@ -18,8 +18,9 @@ info "Removing udev rule..."
 rm -f /etc/udev/rules.d/99-cd-autostart.rules
 udevadm control --reload-rules
 
-info "Removing /usr/local/bin/mpd-cd-loader..."
+info "Removing /usr/local/bin/mpd-cd-loader and /usr/local/bin/mpd-cd-tagger..."
 rm -f /usr/local/bin/mpd-cd-loader
+rm -f /usr/local/bin/mpd-cd-tagger
 
 read -rp "Remove configuration file /etc/mpdcd.conf? [y/N]: " REMOVE_CONF
 if [[ "${REMOVE_CONF,,}" == "y" ]]; then
