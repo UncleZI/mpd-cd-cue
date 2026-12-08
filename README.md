@@ -91,6 +91,24 @@ sudo /usr/local/bin/mpd-cd-loader --device /dev/sr0 --debug
 
 Logs from `udev` runs are written to `/tmp/cdtracks.log`.
 
+## Manual Tagging & Cache Backup (`mpd-cd-tagger`)
+
+For bootleg, promo, or unlisted discs not found in CD-Text or MusicBrainz, you can interactively tag the inserted CD and save it to the local SQLite database:
+
+```bash
+# Interactively tag the inserted Audio CD (pre-fills CD-Text/cache values as defaults)
+sudo mpd-cd-tagger
+
+# List all cached discs in the local database
+mpd-cd-tagger list
+
+# Export the entire cache (including manual tags) to a JSON backup
+mpd-cd-tagger export ~/mpd-cd-cache.json
+
+# Restore or merge discs from a JSON backup
+sudo mpd-cd-tagger import ~/mpd-cd-cache.json
+```
+
 ## Uninstallation
 
 ```bash
