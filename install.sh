@@ -30,11 +30,11 @@ else
 fi
 TAGGER_SRC=""
 if [[ -f "$SCRIPT_DIR/bin/mpd-cd-tagger" ]]; then
-    LOADER_SRC="$SCRIPT_DIR/bin/mpd-cd-tagger"
+    TAGGER_SRC="$SCRIPT_DIR/bin/mpd-cd-tagger"
 elif [[ -f "$SCRIPT_DIR/mpd-cd-tagger" ]]; then
-    LOADER_SRC="$SCRIPT_DIR/mpd-cd-tagger"
+    TAGGER_SRC="$SCRIPT_DIR/mpd-cd-tagger"
 elif [[ -f "$SCRIPT_DIR/mpd-cd-tagger.py" ]]; then
-    LOADER_SRC="$SCRIPT_DIR/mpd-cd-tagger.py"
+    TAGGER_SRC="$SCRIPT_DIR/mpd-cd-tagger.py"
 else
     error "Could not find mpd-cd-tagger (or mpd-cd-tagger.py) next to install.sh"
 fi
